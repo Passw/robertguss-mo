@@ -219,6 +219,12 @@ if have python3; then
 			python3 ci/check_format.py "$mo_bin"
 		later "Every error code has a message test or reachability explanation ($mo_bin)" \
 			python3 ci/check_errors.py "$mo_bin"
+		later "Unicode 16: CLI grapheme, case and category parity ($mo_bin)" \
+			python3 ci/check_unicode16.py "$mo_bin" --mo-cli
+		later "Codegen: bytecode emission parity (target/release/mo-fe)" \
+			python3 ci/check_codegen.py --mo-fe target/release/mo-fe
+		later "VM decimals: arithmetic, rounding and edge parity (target/release/mo-fe)" \
+			python3 ci/check_vm.py --mo-fe-decimals target/release/mo-fe
 
 		report_status=0
 		report || report_status=$?
@@ -278,7 +284,7 @@ if have lake; then
 	sh ci/test_mocore.sh
 	step "Core text fixtures match the Lean reference printer"
 	sh ci/check_core_fixtures.sh
-	step "Offline-diagnosis theorems pin only the standard axioms; a planted sorry is caught"
+	step "All MoCore theorems pin only the standard axioms; planted sorrys are caught"
 	sh ci/check_lean_axioms.sh
 	if have python3; then
 		if ensure_rust_binaries && [[ -x "$mo_bin" ]]; then
@@ -312,6 +318,13 @@ if have bison && (have clang || have gcc || have cc); then
 		make --no-print-directory -C grammar grammar CC=gcc
 	else
 		make --no-print-directory -C grammar grammar CC=cc
+	fi
+	if have python3 && ensure_rust_binaries; then
+		step "Bison vs mo-syntax grammar corpus parity"
+		python3 ci/check_rust_frontend.py --grammar-only --skip-build \
+			--mo-fe target/release/mo-fe --mo-grammar build/grammar/mo-grammar
+	elif ! have python3; then
+		missing "python3 is not installed"
 	fi
 else
 	missing "bison or a C compiler is not installed"
